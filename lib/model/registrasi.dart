@@ -2,7 +2,7 @@
 class Registrasi {
   int? code;
   bool? status;
-  String? data;
+  dynamic data;
 
   Registrasi({
     this.code,

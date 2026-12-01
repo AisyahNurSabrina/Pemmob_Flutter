@@ -1,7 +1,8 @@
 
 import 'package:flutter/material.dart';
-import 'produk_form.dart';
+import '../bloc/produk_bloc.dart';
 import '../model/produk.dart';
+import 'produk_form.dart';
 
 class ProdukDetail extends StatefulWidget {
   final Produk? produk;
@@ -13,6 +14,75 @@ class ProdukDetail extends StatefulWidget {
 }
 
 class _ProdukDetailState extends State<ProdukDetail> {
+  bool _loading = false;
+
+  Future<void> _ubahProduk() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProdukForm(
+          produk: widget.produk,
+        ),
+      ),
+    );
+
+    if (result == true && mounted) {
+      Navigator.pop(context, true);
+    }
+  }
+
+  Future<void> _hapusProduk() async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Konfirmasi'),
+          content: const Text(
+            'Yakin ingin menghapus produk ini?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (konfirmasi != true) return;
+
+    setState(() => _loading = true);
+
+    try {
+      await ProdukBloc.hapusProduk(widget.produk!.id!);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Produk berhasil dihapus'),
+        ),
+      );
+
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus produk: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -24,77 +94,41 @@ class _ProdukDetailState extends State<ProdukDetail> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              "Kode Produk : ${widget.produk?.kodeProduk ?? '-'}",
+              'Kode Produk: ${widget.produk?.kodeProduk ?? '-'}',
               style: const TextStyle(fontSize: 20),
             ),
             Text(
-              "Nama Produk : ${widget.produk?.namaProduk ?? '-'}",
+              'Nama Produk: ${widget.produk?.namaProduk ?? '-'}',
               style: const TextStyle(fontSize: 20),
             ),
             Text(
-              "Harga Produk : ${widget.produk?.hargaProduk ?? '-'}",
+              'Harga Produk: ${widget.produk?.hargaProduk ?? '-'}',
               style: const TextStyle(fontSize: 20),
             ),
             const SizedBox(height: 30),
-            _tombolUbahHapus(),
+            if (_loading)
+              const CircularProgressIndicator()
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ElevatedButton(
+                    onPressed: _ubahProduk,
+                    child: const Text('UBAH'),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                    ),
+                    onPressed: _hapusProduk,
+                    child: const Text('HAPUS'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _tombolUbahHapus() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ElevatedButton(
-          child: const Text("UBAH"),
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ProdukForm(
-                  produk: widget.produk,
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(width: 10),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
-          ),
-          child: const Text("HAPUS"),
-          onPressed: () {
-            showDialog(
-              context: context,
-              builder: (context) {
-                return AlertDialog(
-                  title: const Text("Konfirmasi"),
-                  content: const Text(
-                    "Yakin ingin menghapus produk ini?",
-                  ),
-                  actions: [
-                    TextButton(
-                      child: const Text("Batal"),
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                    ),
-                    TextButton(
-                      child: const Text("Hapus"),
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        ),
-      ],
     );
   }
 }

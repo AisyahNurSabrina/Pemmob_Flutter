@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import '../bloc/produk_bloc.dart';
 import '../model/produk.dart';
 import 'produk_detail.dart';
 import 'produk_form.dart';
@@ -12,25 +13,63 @@ class ProdukPage extends StatefulWidget {
 }
 
 class _ProdukPageState extends State<ProdukPage> {
+  late Future<List<Produk>> _produkFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProduk();
+  }
+
+  void _loadProduk() {
+    _produkFuture = ProdukBloc.getProduk();
+  }
+
+  Future<void> _refreshProduk() async {
+    setState(() {
+      _loadProduk();
+    });
+
+    await _produkFuture;
+  }
+
+  Future<void> _tambahProduk() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProdukForm(),
+      ),
+    );
+
+    if (result == true && mounted) {
+      setState(_loadProduk);
+    }
+  }
+
+  Future<void> _detailProduk(Produk produk) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProdukDetail(
+          produk: produk,
+        ),
+      ),
+    );
+
+    if (result == true && mounted) {
+      setState(_loadProduk);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('List Produk'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 20.0),
-            child: GestureDetector(
-              child: const Icon(Icons.add, size: 26.0),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ProdukForm(),
-                  ),
-                );
-              },
-            ),
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: _tambahProduk,
           ),
         ],
       ),
@@ -47,33 +86,61 @@ class _ProdukPageState extends State<ProdukPage> {
           ],
         ),
       ),
-      body: ListView(
-        children: [
-          ItemProduk(
-            produk: Produk(
-              id: 1,
-              kodeProduk: 'A001',
-              namaProduk: 'Kamera',
-              hargaProduk: 5000000,
+      body: FutureBuilder<List<Produk>>(
+        future: _produkFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Gagal memuat produk: ${snapshot.error}'),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(_loadProduk);
+                    },
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final produk = snapshot.data ?? [];
+
+          if (produk.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: _refreshProduk,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(height: 300),
+                  Center(child: Text('Belum ada produk')),
+                ],
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _refreshProduk,
+            child: ListView.builder(
+              itemCount: produk.length,
+              itemBuilder: (context, index) {
+                return ItemProduk(
+                  produk: produk[index],
+                  onTap: () => _detailProduk(produk[index]),
+                );
+              },
             ),
-          ),
-          ItemProduk(
-            produk: Produk(
-              id: 2,
-              kodeProduk: 'A002',
-              namaProduk: 'Kulkas',
-              hargaProduk: 2500000,
-            ),
-          ),
-          ItemProduk(
-            produk: Produk(
-              id: 3,
-              kodeProduk: 'A003',
-              namaProduk: 'Mesin Cuci',
-              hargaProduk: 2000000,
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -81,28 +148,25 @@ class _ProdukPageState extends State<ProdukPage> {
 
 class ItemProduk extends StatelessWidget {
   final Produk produk;
+  final VoidCallback onTap;
 
-  const ItemProduk({super.key, required this.produk});
+  const ItemProduk({
+    super.key,
+    required this.produk,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProdukDetail(
-              produk: produk,
-            ),
-          ),
-        );
-      },
+      onTap: onTap,
       child: Card(
         child: ListTile(
           title: Text(produk.namaProduk ?? '-'),
           subtitle: Text(
-            produk.hargaProduk?.toString() ?? '0',
+            'Rp ${produk.hargaProduk ?? 0}',
           ),
+          trailing: const Icon(Icons.chevron_right),
         ),
       ),
     );

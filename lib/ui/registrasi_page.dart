@@ -1,5 +1,7 @@
 
 import 'package:flutter/material.dart';
+import '../bloc/registrasi_bloc.dart';
+import 'login_page.dart';
 
 class RegistrasiPage extends StatefulWidget {
   const RegistrasiPage({super.key});
@@ -11,139 +13,135 @@ class RegistrasiPage extends StatefulWidget {
 class _RegistrasiPageState extends State<RegistrasiPage> {
   final _formKey = GlobalKey<FormState>();
 
-  final _namaTextboxController = TextEditingController();
-  final _emailTextboxController = TextEditingController();
-  final _passwordTextboxController = TextEditingController();
+  final _namaController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _konfirmasiController = TextEditingController();
+
+  bool _loading = false;
+
+  Future<void> _registrasi() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _loading = true);
+
+    try {
+      final result = await RegistrasiBloc.registrasi(
+        nama: _namaController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      setState(() => _loading = false);
+
+      final message = result.data is Map
+          ? result.data['message']?.toString() ?? 'Registrasi selesai'
+          : result.data?.toString() ?? 'Registrasi selesai';
+
+      if (result.status == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Registrasi berhasil')),
+        );
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const LoginPage(),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Registrasi gagal: $message')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _loading = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Registrasi gagal: $e')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Registrasi"),
+        title: const Text('Registrasi'),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _namaTextField(),
-                _emailTextField(),
-                _passwordTextField(),
-                _passwordKonfirmasiTextField(),
-                _buttonRegistrasi(),
-              ],
-            ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              TextFormField(
+                controller: _namaController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama',
+                ),
+                validator: (v) =>
+                    v == null || v.length < 3
+                        ? 'Nama minimal 3 karakter'
+                        : null,
+              ),
+              TextFormField(
+                controller: _emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                ),
+                keyboardType: TextInputType.emailAddress,
+                validator: (v) =>
+                    v == null || !v.contains('@')
+                        ? 'Email tidak valid'
+                        : null,
+              ),
+              TextFormField(
+                controller: _passwordController,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                ),
+                obscureText: true,
+                validator: (v) =>
+                    v == null || v.length < 6
+                        ? 'Password minimal 6 karakter'
+                        : null,
+              ),
+              TextFormField(
+                controller: _konfirmasiController,
+                decoration: const InputDecoration(
+                  labelText: 'Konfirmasi Password',
+                ),
+                obscureText: true,
+                validator: (v) =>
+                    v != _passwordController.text
+                        ? 'Password tidak sama'
+                        : null,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _loading ? null : _registrasi,
+                child: Text(
+                  _loading ? 'Memproses...' : 'Registrasi',
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // Membuat Textbox Nama
-  Widget _namaTextField() {
-    return TextFormField(
-      decoration: const InputDecoration(
-        labelText: "Nama",
-      ),
-      keyboardType: TextInputType.text,
-      controller: _namaTextboxController,
-      validator: (value) {
-        if (value == null || value.length < 3) {
-          return "Nama harus diisi minimal 3 karakter";
-        }
-        return null;
-      },
-    );
-  }
-
-  // Membuat Textbox Email
-  Widget _emailTextField() {
-    return TextFormField(
-      decoration: const InputDecoration(
-        labelText: "Email",
-      ),
-      keyboardType: TextInputType.emailAddress,
-      controller: _emailTextboxController,
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return "Email harus diisi";
-        }
-
-        Pattern pattern =
-            r'^[^@\s]+@[^@\s]+\.[^@\s]+$';
-
-        RegExp regex = RegExp(pattern.toString());
-
-        if (!regex.hasMatch(value)) {
-          return "Email tidak valid";
-        }
-
-        return null;
-      },
-    );
-  }
-
-  // Membuat Textbox Password
-  Widget _passwordTextField() {
-    return TextFormField(
-      decoration: const InputDecoration(
-        labelText: "Password",
-      ),
-      keyboardType: TextInputType.text,
-      obscureText: true,
-      controller: _passwordTextboxController,
-      validator: (value) {
-        if (value == null || value.length < 6) {
-          return "Password harus diisi minimal 6 karakter";
-        }
-        return null;
-      },
-    );
-  }
-
-  // Membuat Textbox Konfirmasi Password
-  Widget _passwordKonfirmasiTextField() {
-    return TextFormField(
-      decoration: const InputDecoration(
-        labelText: "Konfirmasi Password",
-      ),
-      keyboardType: TextInputType.text,
-      obscureText: true,
-      validator: (value) {
-        if (value != _passwordTextboxController.text) {
-          return "Konfirmasi Password tidak sama";
-        }
-        return null;
-      },
-    );
-  }
-
-  // Membuat Tombol Registrasi
-  Widget _buttonRegistrasi() {
-    return ElevatedButton(
-      child: const Text("Registrasi"),
-      onPressed: () {
-        final validate = _formKey.currentState!.validate();
-
-        if (validate) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Validasi registrasi berhasil"),
-            ),
-          );
-        }
-      },
-    );
-  }
-
   @override
   void dispose() {
-    _namaTextboxController.dispose();
-    _emailTextboxController.dispose();
-    _passwordTextboxController.dispose();
+    _namaController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _konfirmasiController.dispose();
     super.dispose();
   }
 }

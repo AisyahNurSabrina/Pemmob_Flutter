@@ -15,12 +15,16 @@ class Login {
   });
 
   factory Login.fromJson(Map<String, dynamic> obj) {
+    final data = obj['data'];
+    final user = data['user'];
+
     return Login(
-      code: obj['code'],
-      status: obj['status'],
-      token: obj['data']['token'],
-      userID: obj['data']['user']['id'],
-      userEmail: obj['data']['user']['email'],
+      code: int.tryParse(obj['code'].toString()),
+      status: obj['status'] == true ||
+          obj['status'].toString() == '1',
+      token: data['token']?.toString(),
+      userID: int.tryParse(user['id'].toString()),
+      userEmail: user['email']?.toString(),
     );
   }
 }
